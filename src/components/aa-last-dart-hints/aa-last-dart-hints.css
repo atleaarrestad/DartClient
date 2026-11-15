@@ -52,6 +52,8 @@
 	align-items: baseline;
 	gap: 0.6rem;
 	min-width: 0;
+	/* Room the page keeps clear at the row's end, for a button in its corner. */
+	padding-right: var(--aa-last-dart-hints-who-end, 0px);
 }
 
 .who strong {

@@ -60,9 +60,90 @@ aa-loading-state {
 	min-height: 0;
 }
 
+/* Docked to the board's left instead: the column comes first, its edge toward the board. */
+.page-shell--side-left {
+	grid-template-columns: var(--hints-dock-width) minmax(0, 1fr);
+}
+
+.page-shell--side-left > .page-content {
+	grid-column: 2;
+	grid-row: 1;
+}
+
+.page-shell--side-left > .side {
+	grid-column: 1;
+	grid-row: 1;
+	border-left: none;
+	border-right: var(--border-width-strong) solid var(--color-border-strong);
+}
+
 .side__footer {
 	grid-area: footer;
 	padding: 0 var(--space-4) var(--space-4);
+}
+
+/*
+ * Moves the column to the board's other side. It sits quietly in the column's top corner,
+ * like the "Last dart" eyebrow beside it, and only stands out when pointed at. Above the
+ * reactions, which pass through.
+ */
+.side {
+	--side-toggle-size: 1.9rem;
+	--side-toggle-room: calc(var(--side-toggle-size) + var(--space-2));
+}
+
+.side-toggle {
+	position: absolute;
+	top: var(--space-3);
+	right: var(--space-3);
+	z-index: 6;
+	display: grid;
+	width: var(--side-toggle-size);
+	height: var(--side-toggle-size);
+	place-items: center;
+	padding: 0;
+	background: rgba(0, 0, 0, 0.06);
+	border: none;
+	border-radius: var(--radius-control-sm);
+	color: var(--color-text-primary);
+	opacity: 0.7;
+	cursor: pointer;
+	transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+.side-toggle:hover,
+.side-toggle:focus-visible {
+	background: rgba(0, 0, 0, 0.12);
+	opacity: 1;
+}
+
+.side-toggle__icon {
+	width: 1rem;
+	height: 1rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.side-toggle:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* Room in the corner for it: beside the spectate header's Join link, and the hints' name. */
+.side > .player-header {
+	padding-right: var(--side-toggle-room);
+}
+
+.side > aa-last-dart-hints {
+	--aa-last-dart-hints-who-end: var(--side-toggle-room);
+}
+
+/* With the spectate header above, the hints' name is clear of the corner. */
+.side > .player-header:not(:empty) ~ aa-last-dart-hints {
+	--aa-last-dart-hints-who-end: 0px;
 }
 
 /* Over the header and the hints, so reactions rise from just above the watch panel. */
@@ -81,9 +162,22 @@ aa-loading-state {
 		grid-template-rows: minmax(0, 1fr) 15rem;
 	}
 
-	.side {
+	.side,
+	.page-shell--side-left > .side {
 		border-top: var(--border-width-strong) solid var(--color-border-strong);
 		border-left: none;
+		border-right: none;
+	}
+
+	/* Under the board there is no left or right: the chosen side waits for a wider screen. */
+	.page-shell--side-left > .page-content,
+	.page-shell--side-left > .side {
+		grid-column: 1;
+		grid-row: auto;
+	}
+
+	.side-toggle {
+		display: none;
 	}
 
 	/*

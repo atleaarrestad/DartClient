@@ -63,6 +63,28 @@ const minimumPlayerRowHeight = 240;
  */
 const playerRowsPerScreen = 2;
 
+/** Which side of the board the side column docks to; each screen remembers its own. */
+type SidePlacement = 'left' | 'right';
+const sidePlacementStorageKey = 'aa-game-page:side-placement';
+
+const readSidePlacement = (): SidePlacement => {
+	try {
+		return localStorage.getItem(sidePlacementStorageKey) === 'left' ? 'left' : 'right';
+	}
+	catch {
+		return 'right';
+	}
+};
+
+const writeSidePlacement = (placement: SidePlacement): void => {
+	try {
+		localStorage.setItem(sidePlacementStorageKey, placement);
+	}
+	catch {
+		// Remembering the side is a convenience; without storage it is back on the right next time.
+	}
+};
+
 export class GamePage extends LitElement {
 
 	@property({ type: Array }) users: User[] = [];
@@ -83,6 +105,8 @@ export class GamePage extends LitElement {
 	@state() protected compactAchievementPlayers: ReadonlySet<string> = new Set();
 	// Throws being saved, per player: hints wait until the server has all of them.
 	@state() private savingThrowCounts: ReadonlyMap<string, number> = new Map();
+	/** The side column's dock, left or right of the board. */
+	@state() private sidePlacement: SidePlacement = readSidePlacement();
 
 	protected dataService: DataService;
 	protected seasonService: SeasonService;
@@ -1111,7 +1135,7 @@ export class GamePage extends LitElement {
 			return this.renderEmptyState();
 
 		return html`
-			<div class="page-shell">
+			<div class=${ classMap({ 'page-shell': true, 'page-shell--side-left': this.sidePlacement === 'left' }) }>
 				<div class="page-content">
 					<div class="player-container">
 						${this.players.map((player, playerIndex) => {
@@ -1334,10 +1358,35 @@ export class GamePage extends LitElement {
 						<aa-watch-panel .url=${ this.getSpectateUrl() } .spectators=${ this.spectators }></aa-watch-panel>
 					</div>
 					<aa-reaction-overlay></aa-reaction-overlay>
+					${ this.renderSidePlacementToggle() }
 				</aside>
 			</div>
 		`;
 	}
+
+	/** Moves the side column to the board's other side. */
+	private renderSidePlacementToggle(): unknown {
+		const label = `Move panel to the ${ this.sidePlacement === 'left' ? 'right' : 'left' }`;
+
+		return html`
+			<button
+				type="button"
+				class="side-toggle"
+				title=${ label }
+				aria-label=${ label }
+				@click=${ this.toggleSidePlacement }
+			>
+				<svg class="side-toggle__icon" viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"></path>
+				</svg>
+			</button>
+		`;
+	}
+
+	private readonly toggleSidePlacement = (): void => {
+		this.sidePlacement = this.sidePlacement === 'left' ? 'right' : 'left';
+		writeSidePlacement(this.sidePlacement);
+	};
 
 	/** The link that opens this game's spectate page, for the watch panel's QR code; none where it has none. */
 	private getSpectateUrl(): string {
