@@ -18,6 +18,24 @@ export function isPlaceholderThrow(dartThrow: Round['dartThrows'][number]): bool
 }
 
 /**
+ * A round that ended before its last dart: a bust, or a finish the win condition didn't
+ * allow. Its empty slots are never thrown; play goes on in the next round.
+ */
+export function hasRoundEndedEarly(round: Round): boolean {
+	return round.roundStatus === RoundStatus.Overshoot
+		|| round.roundStatus === RoundStatus.WinConditionFailed;
+}
+
+/**
+ * The round the player throws now: the first with an empty slot, passing over rounds that
+ * ended early (a bust on the first or second dart leaves the rest of its slots empty).
+ * Mirrors the server's LastDartWindow.
+ */
+export function findCurrentRound(player: PlayerRounds): Round | undefined {
+	return player.rounds.find(round => !hasRoundEndedEarly(round) && round.dartThrows.some(isPlaceholderThrow));
+}
+
+/**
  * Mirrors the server's last-dart window for the round the hints were computed for, so
  * hints are hidden as soon as the local state moves on (dart 3 entered, a correction, a
  * bust) instead of waiting for the server to clear them.
@@ -26,12 +44,8 @@ export function isLastDartWindowOpen(player: PlayerRounds, roundIndex: number): 
 	if (player.rounds.some(round => round.roundStatus === RoundStatus.Victory))
 		return false;
 
-	const current = player.rounds.find(round => round.dartThrows.some(isPlaceholderThrow));
+	const current = findCurrentRound(player);
 	if (!current || current.roundIndex !== roundIndex || current.dartThrows.length !== 3)
-		return false;
-
-	if (current.roundStatus === RoundStatus.Overshoot
-		|| current.roundStatus === RoundStatus.WinConditionFailed)
 		return false;
 
 	const throws = [ ...current.dartThrows ].sort((a, b) => a.throwIndex - b.throwIndex);
@@ -45,7 +59,7 @@ export function isLastDartWindowOpen(player: PlayerRounds, roundIndex: number): 
  * case (fewer than two darts down, the round over, the game won). Hints are asked for then.
  */
 export function getLastDartRoundIndex(player: PlayerRounds): number | undefined {
-	const current = player.rounds.find(round => round.dartThrows.some(isPlaceholderThrow));
+	const current = findCurrentRound(player);
 
 	return current && isLastDartWindowOpen(player, current.roundIndex) ? current.roundIndex : undefined;
 }

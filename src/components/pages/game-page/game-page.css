@@ -45,8 +45,8 @@ aa-loading-state {
 	min-height: 0;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	grid-template-rows: auto minmax(0, 1fr) auto;
-	grid-template-areas: 'header' 'hints' 'footer';
+	grid-template-rows: auto auto minmax(0, 1fr) auto;
+	grid-template-areas: 'header' 'spotlight' 'hints' 'footer';
 	background: var(--color-surface-warning-subtle);
 	border-left: var(--border-width-strong) solid var(--color-border-strong);
 }
@@ -83,48 +83,42 @@ aa-loading-state {
 }
 
 /*
- * Moves the column to the board's other side. It sits quietly in the column's top corner,
- * like the "Last dart" eyebrow beside it, and only stands out when pointed at. Above the
- * reactions, which pass through.
+ * Moves the column to the board's other side: a small handle on the column's edge, at the
+ * top where the cards leave a gap, its arrow pointing where the column will go. Half of it
+ * lies over the board's margin, so it takes no room in the column.
  */
 .side {
-	--side-toggle-size: 1.9rem;
-	--side-toggle-room: calc(var(--side-toggle-size) + var(--space-2));
+	--side-toggle-size: 1.6rem;
 }
 
 .side-toggle {
 	position: absolute;
-	top: var(--space-3);
-	right: var(--space-3);
+	top: var(--space-1);
+	left: calc(var(--side-toggle-size) / -2 - var(--border-width-strong) / 2);
 	z-index: 6;
 	display: grid;
 	width: var(--side-toggle-size);
 	height: var(--side-toggle-size);
 	place-items: center;
 	padding: 0;
-	background: rgba(0, 0, 0, 0.06);
-	border: none;
-	border-radius: var(--radius-control-sm);
+	background: var(--color-surface-warning-subtle);
+	border: var(--border-width-strong) solid var(--color-border-strong);
+	border-radius: 50%;
+	box-shadow: var(--shadow-brutal-xs);
 	color: var(--color-text-primary);
-	opacity: 0.7;
 	cursor: pointer;
-	transition: opacity 120ms ease, background-color 120ms ease;
+	transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.page-shell--side-left .side-toggle {
+	left: auto;
+	right: calc(var(--side-toggle-size) / -2 - var(--border-width-strong) / 2);
 }
 
 .side-toggle:hover,
 .side-toggle:focus-visible {
-	background: rgba(0, 0, 0, 0.12);
-	opacity: 1;
-}
-
-.side-toggle__icon {
-	width: 1rem;
-	height: 1rem;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 2.4;
-	stroke-linecap: round;
-	stroke-linejoin: round;
+	background: var(--color-status-info);
+	transform: scale(1.1);
 }
 
 .side-toggle:focus-visible {
@@ -132,18 +126,96 @@ aa-loading-state {
 	outline-offset: 2px;
 }
 
-/* Room in the corner for it: beside the spectate header's Join link, and the hints' name. */
-.side > .player-header {
-	padding-right: var(--side-toggle-room);
+.side-toggle__icon {
+	width: 0.85rem;
+	height: 0.85rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 3;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
-.side > aa-last-dart-hints {
-	--aa-last-dart-hints-who-end: var(--side-toggle-room);
+/* On the left, the column goes right. */
+.page-shell--side-left .side-toggle__icon {
+	transform: scaleX(-1);
 }
 
-/* With the spectate header above, the hints' name is clear of the corner. */
-.side > .player-header:not(:empty) ~ aa-last-dart-hints {
-	--aa-last-dart-hints-who-end: 0px;
+/*
+ * The thrower's own card, copied to the top of the column: on their turn they need look
+ * nowhere else. The real card's parts (labels, round rows, rank), framed as one of the
+ * column's cards; the hints' board below keeps its full width.
+ */
+.spotlight {
+	grid-area: spotlight;
+	display: grid;
+	gap: var(--space-2);
+	min-width: 0;
+	padding: var(--space-3) var(--space-4) 0;
+}
+
+.spotlight__card {
+	--round-scrollbar-width: 0px;
+	display: grid;
+	min-width: 0;
+	overflow: hidden;
+	background: var(--player-bg, #f0f0f0);
+	border: var(--border-width-strong) solid var(--color-border-strong);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-brutal-sm);
+}
+
+/* A cell like the card's input: the number across it, a double or treble tagged on its right. */
+.spotlight__dart {
+	position: relative;
+	display: grid;
+	place-items: center;
+	min-width: 0;
+	font-size: 1.25rem;
+}
+
+.spotlight__dart:nth-child(2) {
+	border-left: 1px solid rgba(0, 0, 0, 0.25);
+	border-right: 1px solid rgba(0, 0, 0, 0.25);
+}
+
+.spotlight__dart--modified {
+	color: rgba(247, 33, 226, 1);
+	font-weight: bolder;
+}
+
+.spotlight__multiplier {
+	position: absolute;
+	inset: 0 0 0 auto;
+	display: grid;
+	align-content: center;
+	padding-right: 0.4rem;
+	padding-left: 0.15rem;
+	background: rgba(180, 204, 185, 0.4);
+	font-size: 0.85rem;
+	font-style: italic;
+}
+
+/* The dart up now: ringed like the card's selected cell, with the browser's own focus ring. */
+.spotlight__dart--up {
+	outline: 2px solid Highlight;
+	outline: auto 1px -webkit-focus-ring-color;
+	outline-offset: -2px;
+}
+
+.spotlight__rank {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	padding: 0.45rem 0.6rem;
+	border-top: var(--border-width-strong) solid var(--color-border-strong);
+}
+
+.spotlight__rank aa-rank-display {
+	--aa-rank-icon-size: 48px;
+	flex: none;
 }
 
 /* Over the header and the hints, so reactions rise from just above the watch panel. */
@@ -177,6 +249,11 @@ aa-loading-state {
 	}
 
 	.side-toggle {
+		display: none;
+	}
+
+	/* Under the board the cards are in view already, and the column has no room for a copy. */
+	.spotlight {
 		display: none;
 	}
 

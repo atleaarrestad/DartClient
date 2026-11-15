@@ -30,8 +30,8 @@
 	box-sizing: border-box;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	grid-template-rows: auto auto auto;
-	grid-template-areas: 'who' 'board' 'list';
+	grid-template-rows: auto auto;
+	grid-template-areas: 'board' 'list';
 	align-content: start;
 	gap: var(--space-3);
 	height: 100%;
@@ -46,14 +46,16 @@
 	opacity: 0.65;
 }
 
+/*
+ * Whose dart it is. Only in the low layout under the game: in the side column the thrower's
+ * card sits right above the board and says it already.
+ */
 .who {
 	grid-area: who;
-	display: flex;
+	display: none;
 	align-items: baseline;
 	gap: 0.6rem;
 	min-width: 0;
-	/* Room the page keeps clear at the row's end, for a button in its corner. */
-	padding-right: var(--aa-last-dart-hints-who-end, 0px);
 }
 
 .who strong {
@@ -660,6 +662,10 @@
 			'board list';
 		column-gap: var(--space-5);
 		padding: var(--space-3) var(--space-4);
+	}
+
+	.who {
+		display: flex;
 	}
 
 	.suggestions ol {

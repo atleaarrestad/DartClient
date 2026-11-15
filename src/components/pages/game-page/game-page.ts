@@ -5,7 +5,7 @@ import '../../aa-watch-panel/aa-watch-panel.js';
 import '../../../ui/button/aa-button.js';
 import '../../../ui/error-state/aa-error-state.js';
 
-import { html, unsafeCSS } from 'lit';
+import { html, nothing, unsafeCSS } from 'lit';
 import type { PropertyValues } from 'lit';
 import { LitElement } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -22,7 +22,8 @@ import {
 import { getLastDartRoundIndex, isLastDartUp, TierRewards } from '../../../helpers/lastDartHints.js';
 import type { ThrowPosition } from '../../../helpers/throwFocusNavigation.js';
 import { sum } from '../../../helpers/sum.js';
-import { AchievementTier, achievementTiersAscending, RoundStatus } from '../../../models/enums.js';
+import { AchievementTier, achievementTiersAscending, RoundStatus, ThrowType } from '../../../models/enums.js';
+import type { DartThrow } from '../../../models/dartThrowSchema.js';
 import { GameTracker, GameTrackerDelta, PlayerRounds, Round, Season, SeasonStatistics, User } from '../../../models/schemas.js';
 import { DataService } from '../../../services/dataService.js';
 import { DialogService } from '../../../services/dialogService.js';
@@ -50,7 +51,13 @@ import { CacheService } from '../../../services/cacheService.js';
 import { getErrorMessage } from '../../../helpers/getErrorMessage.js';
 import { getAbsoluteBase } from '../../../getAbsoluteBase.js';
 import type { AchievementInstanceResponse } from '../../../models/achievementBuilderApi.js';
-import { findLivePlayerId } from '../../../helpers/spectateFocus.js';
+import {
+	countThrownDarts,
+	findLivePlayerId,
+	getCurrentRoundIndex,
+	getOpenRound,
+	hasWon,
+} from '../../../helpers/spectateFocus.js';
 import { LastDartHintsLoader, LastDartHintsState, LastDartHintsTarget } from './last-dart-hints-loader.js';
 import type { AaReactionOverlay } from '../../aa-reaction-overlay/aa-reaction-overlay.js';
 import type { AaWatchPanel } from '../../aa-watch-panel/aa-watch-panel.js';
@@ -62,6 +69,8 @@ const minimumPlayerRowHeight = 240;
  * doesn't fit in the first row slots into the second, and a third row scrolls.
  */
 const playerRowsPerScreen = 2;
+/** The rounds the side column's copy of the thrower's card shows, ending at the one thrown now. */
+const spotlightRoundCount = 3;
 
 /** Which side of the board the side column docks to; each screen remembers its own. */
 type SidePlacement = 'left' | 'right';
@@ -959,6 +968,164 @@ export class GamePage extends LitElement {
 		return findLivePlayerId(this.players, this.lastThrowingPlayerId, this.maximumRounds);
 	}
 
+	/**
+	 * Whose card the side column copies, and the dart they are on: the live player at their
+	 * next dart. The play page uses the selected cell instead (see the index page).
+	 */
+	protected getSpotlightThrow(): ThrowPosition | undefined {
+		const livePlayerId = this.getLivePlayerId();
+		const playerIndex = this.players.findIndex(player => player.playerId === livePlayerId);
+		const player = this.players[playerIndex];
+		if (!player)
+			return undefined;
+
+		const open = getOpenRound(player);
+
+		return open
+			? { playerIndex, roundIndex: open.roundIndex, throwIndex: countThrownDarts(open) }
+			: { playerIndex, roundIndex: getCurrentRoundIndex(player), throwIndex: -1 };
+	}
+
+	/**
+	 * The thrower's own card, copied to the top of the side column so they need look nowhere
+	 * else on their turn: name and score, their last rounds up to the one being thrown (the
+	 * dart up marked), and their rank. Read-only; the darts are entered on the board's card.
+	 */
+	protected renderSpotlightCard(): unknown {
+		const position = this.getSpotlightThrow();
+		const player = position ? this.players[position.playerIndex] : undefined;
+		const user = position && player ? this.getUserFromPlayerIndex(position.playerIndex) : undefined;
+		if (!position || !player || !user)
+			return nothing;
+
+		const stats = this.getLatestSeasonStatsForPlayer(position.playerIndex);
+		const hasVictory = hasWon(player);
+		// Always the same number of rows, ending at the round thrown now: at the start that is
+		// round 1 and the empty rounds after it, as on the card. Never a row past the round limit.
+		const maximumRounds = this.getMaximumRoundCount();
+		const firstShown = Math.max(0, position.roundIndex - (spotlightRoundCount - 1));
+		const shownCount = maximumRounds === null
+			? spotlightRoundCount
+			: Math.max(0, Math.min(spotlightRoundCount, maximumRounds - firstShown));
+		const roundIndexes = Array.from({ length: shownCount }, (_, offset) => firstShown + offset);
+
+		return html`
+			<section class="spotlight" aria-label="${ user.alias }, throwing now">
+				<div class="spotlight__card">
+					<span class=${ classMap({
+						'player-name':        true,
+						'active-player-name': this.isPlayerActive(position.playerIndex),
+					}) }>
+						<span>${ user.alias }</span>
+					</span>
+					<span class="total-sum">
+						${ this.getCumulativePoints(player) } (${ this.getDifferenceFromBase(player) })
+					</span>
+					<div class="round-labels-container">
+						<span class="border-right">N</span>
+						<span>Throws</span>
+						<span class="border-left">Sum</span>
+					</div>
+					${ roundIndexes.map(roundIndex => {
+						const round = player.rounds[roundIndex];
+						if (!round) {
+							return html`
+								<div
+									class=${ classMap({
+										'round-placeholder': true,
+										'victory':           hasVictory,
+										'alternate-color':   roundIndex % 2 === 0 && !hasVictory,
+									}) }
+									aria-hidden="true"
+								>
+									<div class="round-grid">
+										<div class="round-number">${ roundIndex + 1 }</div>
+										<div class="throws-container placeholder-throws">
+											<span></span>
+											<span></span>
+											<span></span>
+										</div>
+										<div class="cumulative-points-round"></div>
+									</div>
+								</div>
+							`;
+						}
+
+						return html`
+							<div class=${ classMap({
+								'victory':         hasVictory,
+								'alternate-color': roundIndex % 2 === 0 && !hasVictory,
+								'overshoot':       round.roundStatus === RoundStatus.Overshoot,
+							}) }>
+								<div class="round-grid">
+									<div class="round-number">${ roundIndex + 1 }</div>
+									<div class="throws-container">
+										${ round.dartThrows.map((dart, throwIndex) => {
+											const isUp = roundIndex === position.roundIndex && throwIndex === position.throwIndex;
+
+											return this.renderSpotlightDart(
+												(isUp ? this.getTypedThrow(position) : undefined) ?? dart,
+												isUp,
+											);
+										}) }
+									</div>
+									<div class="cumulative-points-round"><span>${ this.getRoundSum(round) }</span></div>
+								</div>
+							</div>
+						`;
+					}) }
+					<div class="spotlight__rank">
+						<aa-rank-display .rank=${ stats?.currentRank }>
+							<span class="mmr">${ stats?.mmr ?? 0 }</span>
+						</aa-rank-display>
+						${ this.renderProjectedAchievements(player.playerId) }
+					</div>
+				</div>
+			</section>
+		`;
+	}
+
+	/**
+	 * The dart as the selected cell holds it while it is being typed, before it is saved, so
+	 * the copy keeps up with every key. None when that cell isn't the one selected.
+	 */
+	private getTypedThrow(position: ThrowPosition): DartThrow | undefined {
+		const cell = this.selectedCellElement;
+		const id = `throw-${ position.playerIndex }-${ position.roundIndex }-${ position.throwIndex }`;
+
+		return cell?.id === id ? cell.dartThrow : undefined;
+	}
+
+	/** A key in a card's cell may change the dart typed there; the copy redraws to show it. */
+	protected readonly onCardTyping = (): void => {
+		if (this.selectedCellElement)
+			this.requestUpdate();
+	};
+
+	/** One dart as the card's cell shows it (MISS, RIM, the number, ×2 or ×3), never editable. */
+	private renderSpotlightDart(dart: DartThrow, isUp: boolean): unknown {
+		let value = dart.hitLocation === 0 ? '' : String(dart.hitLocation);
+		if (dart.throwType === ThrowType.Miss)
+			value = 'MISS';
+		else if (dart.throwType === ThrowType.Rim)
+			value = 'RIM';
+
+		const multiplier = dart.throwType === ThrowType.Double
+			? 'x2'
+			: dart.throwType === ThrowType.Triple ? 'x3' : '';
+
+		return html`
+			<span class=${ classMap({
+				'spotlight__dart':           true,
+				'spotlight__dart--up':       isUp,
+				'spotlight__dart--modified': dart.activatedModifiers.length > 0,
+			}) }>
+				${ value }
+				${ multiplier ? html`<span class="spotlight__multiplier">${ multiplier }</span>` : nothing }
+			</span>
+		`;
+	}
+
 	/** The last-dart hints for the dart being thrown now, as far as they have come. */
 	protected getLastDartHintsState(): LastDartHintsState {
 		return this.lastDartHints.state;
@@ -1137,7 +1304,7 @@ export class GamePage extends LitElement {
 		return html`
 			<div class=${ classMap({ 'page-shell': true, 'page-shell--side-left': this.sidePlacement === 'left' }) }>
 				<div class="page-content">
-					<div class="player-container">
+					<div class="player-container" @input=${ this.onCardTyping } @keyup=${ this.onCardTyping }>
 						${this.players.map((player, playerIndex) => {
 							const user = this.getUserFromPlayerIndex(playerIndex);
 							if (!user)
@@ -1353,6 +1520,7 @@ export class GamePage extends LitElement {
 					<div class="player-header">
 						${ this.renderPlayerHeaderContent() }
 					</div>
+					${ this.renderSpotlightCard() }
 					${ this.renderLastDartHints() }
 					<div class="side__footer">
 						<aa-watch-panel .url=${ this.getSpectateUrl() } .spectators=${ this.spectators }></aa-watch-panel>
@@ -1377,7 +1545,7 @@ export class GamePage extends LitElement {
 				@click=${ this.toggleSidePlacement }
 			>
 				<svg class="side-toggle__icon" viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"></path>
+					<path d="M15 5l-7 7 7 7"></path>
 				</svg>
 			</button>
 		`;

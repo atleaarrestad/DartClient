@@ -146,6 +146,15 @@ describe('getLastDartRoundIndex', () => {
 			createRound(0, RoundStatus.Overshoot, [ [ 20, ThrowType.Triple ], [ 20, ThrowType.Triple ] ]),
 		))).toBeUndefined();
 	});
+
+	it('passes over an earlier round that ended early, its empty slots never thrown', () => {
+		for (const status of [ RoundStatus.Overshoot, RoundStatus.WinConditionFailed ]) {
+			expect(getLastDartRoundIndex(createPlayer(
+				createRound(0, status, [ [ 20, ThrowType.Triple ] ]),
+				createRound(1, RoundStatus.Valid, [ [ 1, ThrowType.Single ], [ 2, ThrowType.Single ] ]),
+			))).toBe(1);
+		}
+	});
 });
 
 describe('getHitKind', () => {

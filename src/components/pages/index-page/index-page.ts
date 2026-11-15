@@ -476,6 +476,11 @@ export class IndexPage extends GamePage {
 		return parseThrowElementId(this.selectedId);
 	}
 
+	/** The side column copies the card of the selected cell's player; with none, the live one. */
+	protected override getSpotlightThrow(): ThrowPosition | undefined {
+		return this.getSelectedThrow() ?? super.getSpotlightThrow();
+	}
+
 	/** On the play page the dart being thrown is the selected cell, and nothing else. */
 	protected override getCurrentThrow(): ThrowPosition | undefined {
 		return this.getSelectedThrow();

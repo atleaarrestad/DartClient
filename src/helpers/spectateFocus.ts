@@ -1,6 +1,6 @@
 import { RoundStatus } from '../models/enums.js';
 import type { PlayerRounds, Round } from '../models/schemas.js';
-import { isPlaceholderThrow } from './lastDartHints.js';
+import { findCurrentRound, isPlaceholderThrow } from './lastDartHints.js';
 
 /*
  * Who a spectator on a phone looks at: the player throwing now. Players throw in the order
@@ -17,9 +17,12 @@ export function countThrownDarts(round: Round): number {
 	return round.dartThrows.filter(dart => !isPlaceholderThrow(dart)).length;
 }
 
-/** The player's round with a dart still to throw, if they have one. */
+/**
+ * The player's round with a dart still to throw, if they have one. A bust's empty slots
+ * don't count: that round is over.
+ */
 export function getOpenRound(player: PlayerRounds): Round | undefined {
-	return player.rounds.find(round => round.dartThrows.some(isPlaceholderThrow));
+	return findCurrentRound(player);
 }
 
 /** Some darts of the round down, not all: the player is throwing. */

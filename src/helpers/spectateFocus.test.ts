@@ -31,6 +31,14 @@ describe('getCurrentRoundIndex', () => {
 		expect(getCurrentRoundIndex(player('a', 5))).toBe(5);
 		expect(getCurrentRoundIndex(player('a', 0))).toBe(0);
 	});
+
+	it('passes over a bust, whose empty slots are never thrown', () => {
+		const bust = createRound(0, { roundStatus: RoundStatus.Overshoot, darts: [ [ 20, ThrowType.Triple ] ] });
+
+		expect(getCurrentRoundIndex(createPlayer('a', [ bust ]))).toBe(1);
+		expect(getCurrentRoundIndex(createPlayer('a', [ bust, createRound(1, { darts: [ single(5) ] }) ]))).toBe(1);
+		expect(isMidRound(createPlayer('a', [ bust ]))).toBe(false);
+	});
 });
 
 describe('isMidRound', () => {
