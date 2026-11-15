@@ -68,6 +68,7 @@ export function createAchievementInstance(id: string, renderedName: string): Ach
 export function createLastDartHints(achievement: AchievementInstanceResponse): LastDartHints {
 	return {
 		roundIndex: 2,
+		throwIndex: 2,
 		totalCount: 1,
 		hints:      [ {
 			id:   achievement.id,
@@ -75,7 +76,10 @@ export function createLastDartHints(achievement: AchievementInstanceResponse): L
 			tier: achievement.achievementTier,
 			hits: [ 'T20' ],
 		} ],
-		victoryHits:   [],
-		sixtyNineHits: [],
+		victoryHits:     [],
+		sixtyNineHits:   [],
+		bustHits:        [],
+		winRoutes:       [],
+		sixtyNineRoutes: [],
 	};
 }

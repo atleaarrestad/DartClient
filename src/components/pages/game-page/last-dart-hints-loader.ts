@@ -2,12 +2,14 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 
 import type { LastDartHints } from '../../../models/achievementBuilderApi.js';
 
-/** Whose last dart the hints are for, and the darts they are for. */
+/** Whose dart the hints are for, which dart, and the darts before it. */
 export interface LastDartHintsTarget {
 	gameId:     string;
 	playerId:   string;
 	playerName: string;
 	roundIndex: number;
+	/** The dart: 0 and 1 the first two, 2 the last. Older targets were always the last. */
+	throwIndex?: number;
 	/** Changes whenever the player's darts in that round change, e.g. a corrected second dart. */
 	key:        string;
 }
@@ -27,7 +29,7 @@ export type FetchLastDartHints = (
 export const lastDartHintsDelayMs = 150;
 
 /**
- * Fetches the last-dart hints for the dart being thrown, when it is a last dart (the game page
+ * Fetches the dart hints for the dart being thrown, when it is the player's next dart (the game page
  * decides that), one request at a time, separately from saving throws. When the target changes or goes away (the third dart
  * entered, a correction, another player up), the waiting request is cancelled, which also
  * stops the work on the server, and its answer is ignored if it still arrives. Hints are
@@ -87,8 +89,10 @@ export class LastDartHintsLoader implements ReactiveController {
 		if (signal.aborted)
 			return;
 
-		// Hints for another round mean the server saw other darts: none for this one.
-		this.setState({ status: 'ready', target, hints: hints?.roundIndex === target.roundIndex ? hints : null });
+		// Hints for another round or dart mean the server saw other darts: none for this one.
+		const isForTarget = hints?.roundIndex === target.roundIndex
+			&& (target.throwIndex === undefined || hints.throwIndex === target.throwIndex);
+		this.setState({ status: 'ready', target, hints: isForTarget ? hints : null });
 	}
 
 	private cancel(): void {

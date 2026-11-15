@@ -331,16 +331,18 @@ export class SpectateGamePage extends GamePage {
 	}
 
 	/**
-	 * The last-dart board, while the player in focus is on a last dart and there is something
-	 * to aim for; otherwise it is gone and the list has its room.
+	 * The dart hints board, while the player in focus has something to aim for with the dart
+	 * up: a win, 69, a route to either, or on the last dart achievements. Only darts to avoid
+	 * (busts) aren't worth the room. Otherwise it is gone and the list has its room.
 	 */
 	private renderPhoneHints(focusedId: string | undefined): unknown {
 		const state = this.getLastDartHintsState();
 		if (state.status !== 'ready' || !state.hints || state.target.playerId !== focusedId)
 			return nothing;
 
-		const { hints, victoryHits, sixtyNineHits } = state.hints;
-		if (hints.length === 0 && victoryHits.length === 0 && sixtyNineHits.length === 0)
+		const { hints, victoryHits, sixtyNineHits, winRoutes, sixtyNineRoutes } = state.hints;
+		const hasRoute = winRoutes.length > 0 || sixtyNineRoutes.length > 0;
+		if (hints.length === 0 && victoryHits.length === 0 && sixtyNineHits.length === 0 && !hasRoute)
 			return nothing;
 
 		return html`

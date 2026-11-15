@@ -19,7 +19,7 @@ import {
 	applyGameTrackerDelta,
 	ApplyGameTrackerDeltaResult,
 } from '../../../helpers/applyGameTrackerDelta.js';
-import { getLastDartRoundIndex, isLastDartUp, TierRewards } from '../../../helpers/lastDartHints.js';
+import { getUpDart, isDartUp, TierRewards } from '../../../helpers/lastDartHints.js';
 import type { ThrowPosition } from '../../../helpers/throwFocusNavigation.js';
 import { sum } from '../../../helpers/sum.js';
 import { AchievementTier, achievementTiersAscending, RoundStatus, ThrowType } from '../../../models/enums.js';
@@ -948,16 +948,15 @@ export class GamePage extends LitElement {
 
 	/**
 	 * The dart being thrown now. The play page uses the selected cell; spectators have none,
-	 * so they follow the player throwing (see getLivePlayerId), at their next dart when it is
-	 * a last dart.
+	 * so they follow the player throwing (see getLivePlayerId), at their next dart.
 	 */
 	protected getCurrentThrow(): ThrowPosition | undefined {
 		const livePlayerId = this.getLivePlayerId();
 		const playerIndex = this.players.findIndex(player => player.playerId === livePlayerId);
 		const player = this.players[playerIndex];
-		const roundIndex = player ? getLastDartRoundIndex(player) : undefined;
+		const up = player ? getUpDart(player) : undefined;
 
-		return roundIndex === undefined ? undefined : { playerIndex, roundIndex, throwIndex: 2 };
+		return up ? { playerIndex, ...up } : undefined;
 	}
 
 	/**
@@ -1132,9 +1131,10 @@ export class GamePage extends LitElement {
 	}
 
 	/**
-	 * Hints are only ever for the dart being thrown now, when it is the player's last dart and
-	 * the server has their first two (no throw of theirs is still saving). Moving to another
-	 * player or another dart drops them at once; there is no falling back to anyone else.
+	 * Hints are only ever for the dart being thrown now, when it is the dart the player throws
+	 * next and the server has the darts before it (no throw of theirs is still saving): wins,
+	 * 69 and busts on every dart, achievements on the last. Moving to another player or another
+	 * dart drops them at once; there is no falling back to anyone else.
 	 */
 	private getLastDartTarget(): LastDartHintsTarget | undefined {
 		const gameId = this.gameRevisionId;
@@ -1143,21 +1143,25 @@ export class GamePage extends LitElement {
 		if (!gameId || !this.isActiveGame || !position || !player)
 			return undefined;
 
-		if (!isLastDartUp(player, position) || this.savingThrowCounts.has(player.playerId))
+		if (!isDartUp(player, position) || this.savingThrowCounts.has(player.playerId))
 			return undefined;
 
-		const { playerIndex, roundIndex } = position;
+		const { playerIndex, roundIndex, throwIndex } = position;
 		const darts = player.rounds
 			.find(round => round.roundIndex === roundIndex)!.dartThrows
 			.map(dart => `${ dart.throwType }:${ dart.hitLocation }:${ dart.finalPoints }`)
 			.join(',');
+		// The total too: on the first dart the round's own darts are all empty, and a corrected
+		// earlier round changes what wins, busts or lands on 69.
+		const total = this.getCumulativePoints(player);
 
 		return {
 			gameId,
 			playerId:   player.playerId,
 			playerName: this.getUserFromPlayerIndex(playerIndex)?.alias ?? '',
 			roundIndex,
-			key:        `${ gameId }|${ player.playerId }|${ roundIndex }|${ darts }`,
+			throwIndex,
+			key:        `${ gameId }|${ player.playerId }|${ roundIndex }|${ throwIndex }|${ total }|${ darts }`,
 		};
 	}
 

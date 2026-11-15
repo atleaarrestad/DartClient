@@ -66,10 +66,45 @@ export function getLastDartRoundIndex(player: PlayerRounds): number | undefined 
 
 /**
  * Whether the dart at this position is the player's last dart and it is up now: the third
- * dart of the round whose first two are down. Hints are only ever for such a dart.
+ * dart of the round whose first two are down. Achievements are only hinted for such a dart.
  */
 export function isLastDartUp(player: PlayerRounds, position: { roundIndex: number; throwIndex: number; }): boolean {
 	return position.throwIndex === 2 && getLastDartRoundIndex(player) === position.roundIndex;
+}
+
+/** A dart of a round: which round, and which of its three darts. */
+export interface DartPosition {
+	roundIndex: number;
+	throwIndex: number;
+}
+
+/**
+ * The dart the player throws next, as the server sees it (LastDartWindow.TryGetCurrentDart):
+ * in the current round, the first empty slot, with every slot before it thrown and every slot
+ * after it empty. None once the game is won, or when darts were entered out of order. Hints
+ * are for this dart: wins, 69 and busts on every dart, achievements on the last.
+ */
+export function getUpDart(player: PlayerRounds): DartPosition | undefined {
+	if (player.rounds.some(round => round.roundStatus === RoundStatus.Victory))
+		return undefined;
+
+	const current = findCurrentRound(player);
+	if (!current || current.dartThrows.length !== 3)
+		return undefined;
+
+	const throws = [ ...current.dartThrows ].sort((a, b) => a.throwIndex - b.throwIndex);
+	const next = throws.findIndex(isPlaceholderThrow);
+	if (throws.slice(next).some(dartThrow => !isPlaceholderThrow(dartThrow)))
+		return undefined;
+
+	return { roundIndex: current.roundIndex, throwIndex: next };
+}
+
+/** Whether the dart at this position is the one the player throws next (see `getUpDart`). */
+export function isDartUp(player: PlayerRounds, position: DartPosition): boolean {
+	const up = getUpDart(player);
+
+	return up?.roundIndex === position.roundIndex && up.throwIndex === position.throwIndex;
 }
 
 /**

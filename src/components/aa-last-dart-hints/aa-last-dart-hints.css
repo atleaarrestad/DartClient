@@ -166,6 +166,19 @@
 	fill: #978e77;
 }
 
+/*
+ * A target that busts (over an exact goal, or a failed win condition): greyed out, so what is
+ * off limits reads at a glance. Over everything above, a lit or ringed target too.
+ */
+.board .area.area--bust,
+.board--lit .area.area--bust:is(.lit, .area--shown) {
+	fill: #3b3b3b;
+	fill-opacity: 1;
+	stroke: #5a5a5a;
+	stroke-opacity: 1;
+	stroke-width: 1;
+}
+
 /* A ringed target: ring and outline in the ring's colour on a black halo, to show on any colour. */
 .marker {
 	--ring: var(--hints-ring-main);
@@ -482,6 +495,65 @@
 .suggestion--main { --row-ring: var(--hints-ring-main); }
 .suggestion--second { --row-ring: var(--hints-ring-second); }
 .suggestion--sixty-nine { --row-ring: var(--hints-ring-sixty-nine); }
+
+/*
+ * A route: the darts to throw in turn, on small tiles in their board colours, the first ringed
+ * like the target it starts on. The tiles take the place of the throw's tile.
+ */
+.suggestion--route .suggestion__main {
+	grid-template-columns: auto minmax(0, 1fr);
+}
+
+.suggestion--route-win { --row-ring: var(--hints-ring-main); }
+.suggestion--route-sixty-nine { --row-ring: var(--hints-ring-sixty-nine); }
+
+/* The safest way to win leads, like the main throw; the quickest is ringed as the second choice. */
+.suggestion--route-win:not(.suggestion--route-quickest) {
+	border-width: 2.5px;
+	box-shadow: var(--shadow-brutal-control);
+}
+
+.suggestion--route-win.suggestion--route-quickest { --row-ring: var(--hints-ring-second); }
+
+/* The quickest way to 69 isn't ringed on the board, so neither is its first tile here. */
+.suggestion--route-sixty-nine.suggestion--route-quickest .route__tile:first-child {
+	box-shadow: none;
+}
+
+.route {
+	grid-area: tile;
+	display: flex;
+	align-items: center;
+	gap: 0.2rem;
+}
+
+.route__tile {
+	display: grid;
+	place-items: center;
+	min-width: 2.3rem;
+	height: calc(var(--hints-row) - 1.25rem);
+	padding: 0 0.25rem;
+	box-sizing: border-box;
+	background: var(--target);
+	color: var(--target-ink);
+	border: 1.5px solid var(--color-border-strong);
+	border-radius: 6px;
+	font-size: 0.85rem;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.route__tile:first-child {
+	box-shadow: 0 0 0 2px var(--row-ring), 0 0 0 3.5px var(--color-border-strong);
+}
+
+.route__then {
+	font-size: 1rem;
+	font-weight: 800;
+	opacity: 0.55;
+}
 
 /* The first word of a two-word throw ("Double" bull), small above the big one. */
 .tile-small {

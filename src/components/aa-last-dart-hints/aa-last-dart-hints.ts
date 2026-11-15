@@ -16,11 +16,12 @@ import {
 	groupByName,
 	HintSegment,
 	LastDartPlan,
+	parseHit,
 	planLastDart,
 	ThrowPayoff,
 	TierRewards,
 } from '../../helpers/lastDartHints.js';
-import type { AchievementLegalHit, LastDartHint, LastDartHints } from '../../models/achievementBuilderApi.js';
+import type { AchievementLegalHit, DartRouteHint, LastDartHint, LastDartHints } from '../../models/achievementBuilderApi.js';
 import { achievementTiersAscending } from '../../models/enums.js';
 import { visuallyHiddenStyles } from '../../styles/shared-styles.js';
 import { arcPath, circlePath, polar, wedgeAngle, wedgeSpan } from '../../ui/dartboard/dartboardGeometry.js';
@@ -42,6 +43,51 @@ interface Suggestion {
 	item: ThrowPayoff;
 	kind: MarkerKind | 'other';
 }
+
+/**
+ * Darts to aim for in turn on the first or second dart, to win this round or land on 69: the
+ * safest way (the best chance with the darts left, misses and re-aiming included), and the
+ * quickest when it is another (the best chance in the fewest darts). From the server.
+ */
+interface RouteSuggestion {
+	kind:           'route';
+	goal:           'win' | 'sixty-nine';
+	hits:           readonly AchievementLegalHit[];
+	/** The route in dart notation, e.g. S20,S20. */
+	key:            string;
+	isSafest:       boolean;
+	isQuickest:     boolean;
+	/** A rough chance (0 to 1) of reaching the goal this way. */
+	chance:         number;
+	/** Missing the first dart still leaves a way to the goal this round. */
+	missLeavesAWay: boolean;
+}
+
+type ListRow = Suggestion | RouteSuggestion;
+
+/** The routes per goal the list shows at most: the safest and the quickest. */
+const routesPerGoal = 2;
+
+const isRoute = (row: ListRow): row is RouteSuggestion => row.kind === 'route';
+
+/** Routes from the server; a route with a code this client can't read is left out. */
+const parseRoutes = (routes: readonly DartRouteHint[], goal: RouteSuggestion['goal']): RouteSuggestion[] =>
+	routes.slice(0, routesPerGoal).flatMap(route => {
+		const hits = route.hits.map(parseHit);
+
+		return hits.length > 0 && hits.every(hit => hit !== undefined)
+			? [ {
+				kind:           'route',
+				goal,
+				hits,
+				key:            hits.map(formatHit).join(','),
+				isSafest:       route.isSafest,
+				isQuickest:     route.isQuickest,
+				chance:         route.chance,
+				missLeavesAWay: route.missLeavesAWay,
+			} ]
+			: [];
+	});
 
 /** The tiers, highest first, for the icon counts of a suggestion. */
 const tiersHighestFirst = [ ...achievementTiersAscending ].reverse();
@@ -356,12 +402,19 @@ export class AaLastDartHints extends LitElement {
 		const pointed = candidates.find(item => item.key === this.pointedKey);
 		const targets = buildHintTargets(hints);
 		const most = Math.max(0, ...[ ...targets.values() ].map(target => target.count));
-		const markers = this.getMarkers(plan, pointed?.key);
-		const summary = main
-			? `${ this.playerName }: ${ main.wins ? 'easiest win' : 'best last dart' } ${ describeHit(main.hit) }, `
-				+ describeWorth(main.hintIndexes.length, main, main.key === sixtyNine?.key).join(' ')
-			: '';
-		const suggestions = this.getSuggestions(plan, pointed);
+		const routes = this.getRoutes();
+		const shown = this.withoutRoutedThrows(plan, routes);
+		const markers = this.getMarkers(shown, pointed?.key, routes);
+		const winRoute = routes.find(route => route.goal === 'win');
+		let summary = '';
+		if (winRoute) {
+			summary = `${ this.playerName }: safest win ${ winRoute.hits.map(describeHit).join(' then ') }`;
+		}
+		else if (main) {
+			summary = `${ this.playerName }: ${ main.wins ? 'easiest win' : 'best throw' } ${ describeHit(main.hit) }, `
+				+ describeWorth(main.hintIndexes.length, main, main.key === sixtyNine?.key).join(' ');
+		}
+		const suggestions = this.getSuggestions(shown, pointed, routes);
 		const throwsByKey = new Map(candidates.map(item => [ item.key, item ]));
 
 		if (this.compact) {
@@ -373,7 +426,7 @@ export class AaLastDartHints extends LitElement {
 						${ this.renderOffBoard(targets, markers, most, true) }
 					</div>
 					<div class="compact-list">
-						<span class="eyebrow">Last dart</span>
+						<span class="eyebrow">${ this.dartLabel }</span>
 						${ this.renderSuggestions(
 							this.showingAll ? suggestions : suggestions.slice(0, compactSuggestionCount),
 							plan,
@@ -389,11 +442,11 @@ export class AaLastDartHints extends LitElement {
 			<span class="visually-hidden" role="status" aria-live="polite">${ summary }</span>
 			<section class="dock" aria-label="Last-dart hints" aria-busy=${ this.loading ? 'true' : 'false' }>
 				<div class="who">
-					<span class="eyebrow">Last dart</span>
+					<span class="eyebrow">${ this.dartLabel }</span>
 					<strong>${ this.playerName || '—' }</strong>
 				</div>
 				<div class="board-area" aria-hidden="true" @mouseleave=${ this.clearPoint }>
-					${ this.renderBoard(targets, markers, most, placeCallouts(this.getCallouts(plan))) }
+					${ this.renderBoard(targets, markers, most, placeCallouts(this.getCallouts(shown, routes))) }
 					${ this.renderOffBoard(targets, markers, most) }
 				</div>
 				${ this.renderSuggestions(suggestions, plan, throwsByKey) }
@@ -423,18 +476,69 @@ export class AaLastDartHints extends LitElement {
 		this.showingAll = !this.showingAll;
 	};
 
+	/** Which dart the hints are for, as the panel's heading says it. */
+	private get dartLabel(): string {
+		switch (this.hints?.throwIndex ?? 2) {
+		case 0:
+			return 'First dart';
+		case 1:
+			return 'Second dart';
+		default:
+			return 'Last dart';
+		}
+	}
+
+	/** The routes to win and to 69, safest first, from the server; only ever on the first two darts. */
+	private getRoutes(): RouteSuggestion[] {
+		return [
+			...parseRoutes(this.hints?.winRoutes ?? [], 'win'),
+			...parseRoutes(this.hints?.sixtyNineRoutes ?? [], 'sixty-nine'),
+		];
+	}
+
+	/**
+	 * With routes to a win or to 69, they take the place of the single dart that wins or lands
+	 * on 69 now: the safest way leads, even when it takes more darts, and a dart that does it at
+	 * once is the quickest route. A throw that also unlocks achievements keeps its place (only
+	 * on the last dart, which has no routes).
+	 */
+	private withoutRoutedThrows(plan: LastDartPlan, routes: readonly RouteSuggestion[]): LastDartPlan {
+		const routesTo = (goal: RouteSuggestion['goal']): boolean => routes.some(route => route.goal === goal);
+		const replacesMain = routesTo('win') && plan.main?.wins === true && plan.main.hintIndexes.length === 0;
+
+		return {
+			...plan,
+			main:      replacesMain ? undefined : plan.main,
+			sixtyNine: routesTo('sixty-nine') ? undefined : plan.sixtyNine,
+		};
+	}
+
+	/** How a route's first dart is ringed on the board: the safest win as the main throw, the quickest as the second. */
+	private static routeMarker(route: RouteSuggestion): MarkerKind | undefined {
+		if (route.goal === 'win')
+			return route.isSafest ? 'main' : 'second';
+
+		return route.isSafest ? 'sixty-nine' : undefined;
+	}
+
 	/**
 	 * Which target gets which ring: the main throw, the second choice and the dart to 69 each
-	 * their own, and the throw pointed at a dashed one unless it has one already. A target
-	 * has one ring at most, the one with the most focus.
+	 * their own, the first dart of each route as the throw it stands in for, and the throw
+	 * pointed at a dashed one unless it has one already. A target has one ring at most, the one
+	 * with the most focus.
 	 */
-	private getMarkers(plan: LastDartPlan, shownKey: string | undefined): ReadonlyMap<string, MarkerKind> {
+	private getMarkers(
+		plan: LastDartPlan,
+		shownKey: string | undefined,
+		routes: readonly RouteSuggestion[] = [],
+	): ReadonlyMap<string, MarkerKind> {
 		const markers: Map<string, MarkerKind> = new Map();
-		const mark = (key: string | undefined, kind: MarkerKind): void => {
-			if (key && !markers.has(key))
+		const mark = (key: string | undefined, kind: MarkerKind | undefined): void => {
+			if (key && kind && !markers.has(key))
 				markers.set(key, kind);
 		};
 		mark(plan.main?.key, 'main');
+		routes.forEach(route => mark(formatHit(route.hits[0]!), AaLastDartHints.routeMarker(route)));
 		mark(plan.second?.key, 'second');
 		mark(plan.sixtyNine?.key, 'sixty-nine');
 		mark(shownKey, 'pointed');
@@ -446,9 +550,35 @@ export class AaLastDartHints extends LitElement {
 	 * What each ring on the board means, for its callout: "WIN" when it wins, "69" when it
 	 * lands on 69, and the highest tier it unlocks with how many achievements. The main throw
 	 * first, then the second choice, then the dart to 69; the rim and a miss have none (their
-	 * chips say what they are).
+	 * chips say what they are). The first dart of a route says how many darts the route takes
+	 * when more than one: "WIN IN 2", "69 IN 2".
 	 */
-	private getCallouts({ main, second, sixtyNine }: LastDartPlan): CalloutItem[] {
+	private getCallouts(plan: LastDartPlan, routes: readonly RouteSuggestion[] = []): CalloutItem[] {
+		const routeCallouts = routes.flatMap(route => {
+			const shape = shapesByKey.get(formatHit(route.hits[0]!));
+			const kind = AaLastDartHints.routeMarker(route);
+			const isWin = route.goal === 'win';
+			const word = isWin ? 'WIN' : '69';
+
+			return shape && kind
+				? [ {
+					shape,
+					kind,
+					parts: [ {
+						kind: 'pill',
+						text: route.hits.length > 1 ? `${ word } IN ${ route.hits.length }` : word,
+						tone: isWin ? 'win' : 'sixty-nine',
+					} as const ],
+				} ]
+				: [];
+		});
+		const throwCallouts = this.getThrowCallouts(plan);
+
+		// The main throw's callout first, then the routes', then the rest: in order of focus.
+		return [ ...throwCallouts.slice(0, 1), ...routeCallouts, ...throwCallouts.slice(1) ];
+	}
+
+	private getThrowCallouts({ main, second, sixtyNine }: LastDartPlan): CalloutItem[] {
 		const ringed: [ ThrowPayoff | undefined, MarkerKind ][] = [
 			[ main, 'main' ],
 			[ second, 'second' ],
@@ -489,6 +619,7 @@ export class AaLastDartHints extends LitElement {
 		const levelOf = (shape: TargetShape): number => getHeatLevel(targets.get(shape.key)?.count ?? 0, most);
 		const unlit = boardShapes.filter(shape => levelOf(shape) === 0);
 		const lit = boardShapes.filter(shape => levelOf(shape) > 0);
+		const busts = new Set(this.hints?.bustHits ?? []);
 		const focus: readonly MarkerKind[] = [ 'pointed', 'sixty-nine', 'second', 'main' ];
 		const ringed = [ ...markers ]
 			.flatMap(([ key, kind ]) => shapesByKey.has(key) ? [ { shape: shapesByKey.get(key)!, kind } ] : [])
@@ -500,8 +631,8 @@ export class AaLastDartHints extends LitElement {
 				viewBox="${ -extent } ${ -extent } ${ 2 * extent } ${ 2 * extent }"
 			>
 				<circle class="board__edge" r=${ radii.edge }></circle>
-				${ unlit.map(shape => this.renderShape(shape, 0, markers.has(shape.key))) }
-				${ lit.map(shape => this.renderShape(shape, levelOf(shape), markers.has(shape.key))) }
+				${ unlit.map(shape => this.renderShape(shape, 0, markers.has(shape.key), busts.has(shape.key))) }
+				${ lit.map(shape => this.renderShape(shape, levelOf(shape), markers.has(shape.key), busts.has(shape.key))) }
 				${ dartboardNumbers.map((number, index) => {
 					const [ x, y ] = polar(radii.numbers, index * wedgeAngle);
 
@@ -557,14 +688,18 @@ export class AaLastDartHints extends LitElement {
 		`;
 	}
 
-	/** `shown` keeps an unlit target in its full colour when the rest of the board dims. */
-	private renderShape(shape: TargetShape, level: number, shown: boolean): SVGTemplateResult {
+	/**
+	 * `shown` keeps an unlit target in its full colour when the rest of the board dims; `busts`
+	 * greys a target out: hitting it ends the round without a win.
+	 */
+	private renderShape(shape: TargetShape, level: number, shown: boolean, busts = false): SVGTemplateResult {
 		const classes = [
 			'area',
 			`colour-${ shape.colour }`,
 			shape.key.startsWith('S') ? 'area--single' : '',
 			level > 0 ? `lit heat-${ level }` : '',
 			shown ? 'area--shown' : '',
+			busts ? 'area--bust' : '',
 		].join(' ');
 
 		return svg`${ shape.paths.map(path => svg`
@@ -628,50 +763,71 @@ export class AaLastDartHints extends LitElement {
 	}
 
 	/**
-	 * Up to four throws, the one to make first on top: the main throw, the second choice, the
-	 * dart to 69 (unless it is one of those), then the next throws for achievements. A lit
-	 * target pointed at on the board that isn't listed takes the last row while pointed at.
+	 * Up to four rows, the one to make first on top: the main throw, the second choice, the
+	 * routes to win this round, the dart to 69 (unless it is one of those), the route to 69,
+	 * then the next throws for achievements. A lit target pointed at on the board that isn't
+	 * listed takes the last row while pointed at.
 	 */
-	private getSuggestions({ main, second, sixtyNine, others }: LastDartPlan, pointed: ThrowPayoff | undefined): Suggestion[] {
-		const listed: Suggestion[] = [];
+	private getSuggestions(
+		{ main, second, sixtyNine, others }: LastDartPlan,
+		pointed: ThrowPayoff | undefined,
+		routes: readonly RouteSuggestion[] = [],
+	): ListRow[] {
+		const listed: ListRow[] = [];
+		const keyOf = (row: ListRow): string => isRoute(row) ? row.key : row.item.key;
 		const add = (item: ThrowPayoff | undefined, kind: Suggestion['kind']): void => {
-			if (item && !listed.some(entry => entry.item.key === item.key))
+			if (item && !listed.some(entry => keyOf(entry) === item.key))
 				listed.push({ item, kind });
 		};
 		add(main, 'main');
 		add(second, 'second');
+		listed.push(...routes.filter(route => route.goal === 'win'));
 		add(sixtyNine, 'sixty-nine');
+		listed.push(...routes.filter(route => route.goal === 'sixty-nine'));
 		others.forEach(item => add(item, 'other'));
 
 		const suggestions = listed.slice(0, suggestionCount);
-		if (pointed && !suggestions.some(entry => entry.item.key === pointed.key))
+		if (pointed && !suggestions.some(entry => keyOf(entry) === pointed.key))
 			suggestions.splice(Math.min(suggestions.length, suggestionCount - 1), 1, { item: pointed, kind: 'pointed' });
 
 		return suggestions;
 	}
 
+	/** What landing on 69 with this dart doubles: the rest of this round, or the next round. */
+	private get sixtyNineLabel(): string {
+		switch (this.hints?.throwIndex ?? 2) {
+		case 0:
+			return 'Next two darts score double';
+		case 1:
+			return 'Last dart scores double';
+		default:
+			return 'Next round scores double';
+		}
+	}
+
 	/**
 	 * The suggested throws as one list. The rows keep their space when there are fewer, so
-	 * nothing moves; with none, the first says why (or, while hints are on their way and only
-	 * if they take a while, that they are coming).
+	 * nothing moves; with none they stay empty (only while hints are on their way, and only if
+	 * they take a while, does the first say they are coming).
 	 */
 	private renderSuggestions(
-		suggestions: readonly Suggestion[],
+		suggestions: readonly ListRow[],
 		plan: LastDartPlan,
 		throwsByKey: ReadonlyMap<string, ThrowPayoff>,
 	): TemplateResult {
-		let idle: TemplateResult | typeof nothing = nothing;
-		if (this.loading)
-			idle = html`<li class="idle"><span class="waiting__note">Looking for throws…</span></li>`;
-		else if (this.playerName)
-			idle = html`<li class="idle">Nothing to aim for with this dart.</li>`;
+		// Nothing to aim for says nothing: the empty board is clear enough.
+		const idle = this.loading
+			? html`<li class="idle"><span class="waiting__note">Looking for throws…</span></li>`
+			: nothing;
 
 		return html`
 			<div class="suggestions" aria-hidden="true" @mouseleave=${ this.clearPoint }>
 				<ol>
 					${ suggestions.length === 0
 						? idle
-						: suggestions.map(suggestion => this.renderSuggestion(suggestion, plan, throwsByKey)) }
+						: suggestions.map(suggestion => isRoute(suggestion)
+							? this.renderRoute(suggestion)
+							: this.renderSuggestion(suggestion, plan, throwsByKey)) }
 				</ol>
 			</div>
 		`;
@@ -695,7 +851,7 @@ export class AaLastDartHints extends LitElement {
 		const labels: Record<Suggestion['kind'], string> = {
 			'main':       item.wins ? 'Easiest win' : 'Best throw',
 			'second':     'Second choice',
-			'sixty-nine': 'Next round scores double',
+			'sixty-nine': this.sixtyNineLabel,
 			'pointed':    'If you hit',
 			'other':      '',
 		};
@@ -719,6 +875,44 @@ export class AaLastDartHints extends LitElement {
 					</span>
 				</span>
 				${ miss }
+			</li>
+		`;
+	}
+
+	/**
+	 * A route: its darts on small tiles in their board colours, in the order to aim for them,
+	 * the first ringed like on the board. On top a pill for what it gets (a win, or 69); below
+	 * one word, when there are two routes: which is the safest and which the quickest.
+	 */
+	private renderRoute(route: RouteSuggestion): TemplateResult {
+		const isWin = route.goal === 'win';
+		let label = '';
+		if (!route.isQuickest)
+			label = 'Safest';
+		else if (!route.isSafest)
+			label = 'Quickest';
+
+		return html`
+			<li class=${ classMap({
+				'suggestion':                         true,
+				'suggestion--route':                  true,
+				[`suggestion--route-${ route.goal }`]: true,
+				'suggestion--route-quickest':         !route.isSafest,
+			}) }>
+				<span class="suggestion__main">
+					<span class="route">
+						${ route.hits.map((hit, index) => html`
+							${ index > 0 ? html`<span class="route__then" aria-hidden="true">›</span>` : nothing }
+							<span class="route__tile ${ colourClass(hit) }">${ describeHit(hit) }</span>
+						`) }
+					</span>
+					<span class="suggestion__worth">
+						<span class="pill ${ isWin ? 'pill--win' : 'pill--sixty-nine' }">${ isWin ? 'WIN' : '69' }</span>
+					</span>
+					${ label
+						? html`<span class="suggestion__note"><span class="suggestion__label">${ label }</span></span>`
+						: nothing }
+				</span>
 			</li>
 		`;
 	}

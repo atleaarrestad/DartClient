@@ -161,16 +161,42 @@ export const LastDartHintSchema = z.object({
 	hits: z.array(z.string()),
 });
 
-// Ranked best first and capped by the server; totalCount includes the hints beyond the cap.
+// Darts to aim for in turn from the dart up now, to win or land on 69 this round.
+export const DartRouteHintSchema = z.object({
+	// The darts in dart notation, if each lands where it is aimed; the last one reaches the goal.
+	hits:           z.array(z.string()),
+	// The best chance of reaching the goal with the darts left.
+	isSafest:       z.boolean(),
+	// The best chance of reaching it in as few darts as it can be done in.
+	isQuickest:     z.boolean(),
+	// A rough chance (0 to 1) of reaching the goal this way, misses and re-aiming included.
+	chance:         z.number(),
+	// Missing the first dart still leaves a way to the goal this round.
+	missLeavesAWay: z.boolean(),
+});
+
+// What the dart up now can aim for. Achievements (hints) only on the last dart, ranked best
+// first and capped by the server; totalCount includes the hints beyond the cap. Older servers
+// only answer for the last dart and leave the newer fields out.
 export const LastDartHintsSchema = z.object({
 	roundIndex: z.number().int().nonnegative(),
+	// The dart the hints are for: 0 and 1 the first two darts, 2 the last.
+	throwIndex: z.number().int().min(0).max(2).default(2),
 	totalCount: z.number().int().nonnegative(),
 	hints: z.array(LastDartHintSchema),
-	// The last darts that win the game, in dart notation; usually none. Older servers leave it out.
+	// The darts that win the game, in dart notation; usually none.
 	victoryHits: z.array(z.string()).default([]),
-	// The last darts that leave the total on 69 when the season plays the 69 rule; usually none.
-	// Older servers leave it out.
+	// The darts that leave the total on 69 when the season plays the 69 rule; usually none. On
+	// dart 1 the next two darts then score double, on dart 2 the last, on the last the next round.
 	sixtyNineHits: z.array(z.string()).default([]),
+	// The darts that bust: over an exact goal, or a failed win condition.
+	bustHits: z.array(z.string()).default([]),
+	// On the first two darts, the safest way to win this round, and the quickest when it is
+	// another. Safest first.
+	winRoutes: z.array(DartRouteHintSchema).default([]),
+	// On the first two darts, the safest way to land on 69 this round, and the quickest when it
+	// is another. Safest first.
+	sixtyNineRoutes: z.array(DartRouteHintSchema).default([]),
 });
 
 export const PredictAchievementThrowsResponseSchema = z.object({
@@ -203,6 +229,7 @@ export type AchievementEvaluationPhase = z.infer<typeof AchievementEvaluationPha
 export type AchievementLegalHit = z.infer<typeof AchievementLegalHitSchema>;
 export type LastDartHint = z.infer<typeof LastDartHintSchema>;
 export type LastDartHints = z.infer<typeof LastDartHintsSchema>;
+export type DartRouteHint = z.infer<typeof DartRouteHintSchema>;
 
 export interface UpsertAchievementTemplateRequest {
 	seasonId: string;

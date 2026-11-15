@@ -17,7 +17,9 @@ import {
 	getHighestTier,
 	getHitKind,
 	getLastDartRoundIndex,
+	getUpDart,
 	groupByName,
+	isDartUp,
 	isLastDartUp,
 	isLastDartWindowOpen,
 	parseHit,
@@ -66,6 +68,44 @@ describe('isLastDartWindowOpen', () => {
 				createRound(0, status, [ [ 20, ThrowType.Triple ], [ 20, ThrowType.Triple ] ]),
 			), 0)).toBe(false);
 		}
+	});
+});
+
+describe('getUpDart', () => {
+	it('is the first empty slot of the current round, on every dart', () => {
+		expect(getUpDart(createPlayer(createRound(0, RoundStatus.Unplayed, [])))).toEqual({ roundIndex: 0, throwIndex: 0 });
+		expect(getUpDart(createPlayer(
+			createRound(0, RoundStatus.Valid, [ [ 20, ThrowType.Triple ] ]),
+		))).toEqual({ roundIndex: 0, throwIndex: 1 });
+		expect(getUpDart(createPlayer(
+			createRound(0, RoundStatus.Valid, [ [ 20, ThrowType.Triple ], [ 5, ThrowType.Single ] ]),
+		))).toEqual({ roundIndex: 0, throwIndex: 2 });
+		expect(getUpDart(createPlayer(
+			createRound(0, RoundStatus.Valid, [ [ 1, ThrowType.Single ], [ 2, ThrowType.Single ], [ 3, ThrowType.Single ] ]),
+			createRound(1, RoundStatus.Unplayed, []),
+		))).toEqual({ roundIndex: 1, throwIndex: 0 });
+	});
+
+	it('passes over a bust, and is nothing once won or with darts out of order', () => {
+		expect(getUpDart(createPlayer(
+			createRound(0, RoundStatus.Overshoot, [ [ 20, ThrowType.Triple ] ]),
+			createRound(1, RoundStatus.Unplayed, []),
+		))).toEqual({ roundIndex: 1, throwIndex: 0 });
+		expect(getUpDart(createPlayer(
+			createRound(0, RoundStatus.Victory, [ [ 20, ThrowType.Triple ] ]),
+			createRound(1, RoundStatus.Unplayed, []),
+		))).toBeUndefined();
+		expect(getUpDart(createPlayer(
+			createRound(0, RoundStatus.Valid, [ [ 1, ThrowType.Single ], null, [ 3, ThrowType.Single ] ]),
+		))).toBeUndefined();
+	});
+
+	it('says whether a position is that dart', () => {
+		const player = createPlayer(createRound(0, RoundStatus.Valid, [ [ 20, ThrowType.Triple ] ]));
+
+		expect(isDartUp(player, { roundIndex: 0, throwIndex: 1 })).toBe(true);
+		expect(isDartUp(player, { roundIndex: 0, throwIndex: 2 })).toBe(false);
+		expect(isDartUp(player, { roundIndex: 1, throwIndex: 0 })).toBe(false);
 	});
 });
 
