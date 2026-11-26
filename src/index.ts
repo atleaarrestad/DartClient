@@ -21,6 +21,7 @@ import './components/pages/achievement-builder-page/achievement-builder-page.js'
 import './components/pages/season-page/season-page.js';
 import './components/pages/seasons-page/seasons-page.js';
 import './components/pages/sessions-page/sessions-page.js';
+import './components/pages/match-history-page/match-history-page.js';
 import './components/pages/spectate-game-page/spectate-game-page.js';
 import './components/aa-notification-cmp/aa-notification-cmp.js';
 import './components/aa-notification-container-cmp/aa-notification-container-cmp.js';

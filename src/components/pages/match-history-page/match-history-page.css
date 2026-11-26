@@ -1,0 +1,373 @@
+:host {
+	display: block;
+	box-sizing: border-box;
+	padding: 1rem;
+	color: var(--color-text-primary);
+	font-family: var(--font-family-ui);
+}
+
+* {
+	box-sizing: border-box;
+}
+
+.page-shell {
+	display: grid;
+	gap: 1.5rem;
+	max-width: 1200px;
+	margin: 0 auto;
+}
+
+.load-error {
+	width: min(430px, 100%);
+	margin: 2rem auto;
+}
+
+/* Timeline rail */
+.timeline {
+	display: grid;
+	gap: var(--space-3);
+	margin: 0 0 0 0.5rem;
+	padding: 0 0 0 1.6rem;
+	border-left: 3px solid var(--color-border-strong);
+	list-style: none;
+}
+
+.game {
+	position: relative;
+	border: var(--border-width-strong) solid var(--color-border-strong);
+	border-radius: var(--radius-lg);
+	background: var(--color-surface-card);
+	box-shadow: var(--shadow-brutal-sm);
+}
+
+.game[data-open] {
+	box-shadow: var(--shadow-brutal-panel);
+}
+
+.dot {
+	position: absolute;
+	top: 1.15rem;
+	left: calc(-1.6rem - 0.5rem - 1.5px);
+	width: 1rem;
+	height: 1rem;
+	border: 3px solid var(--color-border-strong);
+	border-radius: var(--radius-pill);
+	background: var(--color-surface-card);
+}
+
+.game[data-open] .dot {
+	background: var(--color-accent-primary);
+}
+
+.game-toggle {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	width: 100%;
+	min-height: 56px;
+	padding: var(--space-2) var(--space-4);
+	border: 0;
+	border-radius: var(--radius-lg);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-size: var(--font-size-md);
+	text-align: left;
+	cursor: pointer;
+}
+
+.game-toggle:hover {
+	background: var(--color-surface-warm);
+}
+
+.game-toggle:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.latest {
+	flex: 0 0 auto;
+	padding: 0.15rem 0.5rem;
+	border: var(--border-width-strong) solid var(--color-border-strong);
+	border-radius: var(--radius-pill);
+	background: var(--color-status-victory);
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.summary {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.muted {
+	color: #5c5148;
+}
+
+.medals {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--space-2);
+	padding: 0.15rem 0.6rem 0.15rem 0.3rem;
+	border: var(--border-width-strong) solid var(--color-border-strong);
+	border-radius: var(--radius-pill);
+	background: var(--color-surface-table-header);
+}
+
+.medal-stack {
+	display: inline-flex;
+}
+
+.medal-stack img {
+	width: 1.35rem;
+	height: 1.35rem;
+	margin-right: -0.45rem;
+	object-fit: contain;
+}
+
+.medal-count {
+	margin-left: 0.45rem;
+	font-size: var(--font-size-sm);
+	font-weight: 700;
+}
+
+.rounds {
+	flex: 0 0 auto;
+	color: #5c5148;
+	font-size: var(--font-size-sm);
+}
+
+.chevron {
+	flex: 0 0 auto;
+	transition: transform 0.15s ease;
+}
+
+.game[data-open] .chevron {
+	transform: rotate(180deg);
+}
+
+/* Opened game */
+.detail {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1.25rem;
+	align-items: flex-start;
+	padding: var(--space-4);
+	border-top: var(--border-width-strong) solid var(--color-border-strong);
+}
+
+aa-match-race-chart {
+	flex: 1 1 360px;
+	min-width: 0;
+}
+
+/*
+ * The table keeps its natural width and the chart takes the rest, so the table only
+ * scrolls sideways when the screen is narrower than the table itself (phones).
+ * overflow-y stays hidden so a focus ring can't add a stray vertical scrollbar.
+ */
+.standings-wrap {
+	flex: 0 1 auto;
+	max-width: 100%;
+	min-width: 0;
+	padding: 3px;
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+
+.standings {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--font-size-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.standings th,
+.standings td {
+	padding: var(--space-2);
+	border-bottom: 1px solid #e7d9c9;
+	text-align: left;
+	white-space: nowrap;
+}
+
+.standings thead th {
+	border-bottom: var(--border-width-strong) solid var(--color-border-strong);
+	font-size: 0.7rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.standings tbody tr:last-child th,
+.standings tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.standings .num {
+	text-align: right;
+}
+
+.standings abbr {
+	text-decoration: none;
+}
+
+.place {
+	font-weight: 700;
+}
+
+.player {
+	font-weight: 700;
+}
+
+.gain,
+.loss {
+	font-weight: 700;
+}
+
+.gain {
+	color: #0a7a2f;
+}
+
+.loss {
+	color: #b3261e;
+}
+
+.rank aa-rank-display {
+	--aa-rank-icon-size: 1.5rem;
+}
+
+/* Achievements: tier badges with counts; the list opens on hover, focus or tap */
+.badges {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 32px;
+	padding: 0.1rem 0.5rem 0.1rem 0.25rem;
+	border: 1.5px solid var(--color-border-strong);
+	border-radius: var(--radius-pill);
+	background: var(--color-surface-table-header);
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.badges:hover,
+.badges[aria-expanded='true'] {
+	background: var(--color-accent-primary);
+}
+
+.badges:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.15rem;
+}
+
+.badge img {
+	width: 1.2rem;
+	height: 1.2rem;
+	object-fit: contain;
+}
+
+.badge-count {
+	font-size: 0.8rem;
+	font-weight: 700;
+}
+
+.unlock-card {
+	position: fixed;
+	z-index: 20;
+	max-width: calc(100vw - 16px);
+	padding: var(--space-3);
+	border: var(--border-width-strong) solid var(--color-border-strong);
+	border-radius: var(--radius-md);
+	background: var(--color-surface-card);
+	box-shadow: var(--shadow-brutal-md);
+	pointer-events: none;
+}
+
+.unlock-card-title {
+	margin: 0 0 var(--space-2);
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.unlock-card ul {
+	display: grid;
+	gap: var(--space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.unlock-card li {
+	display: grid;
+	grid-template-columns: 1.75rem minmax(0, 1fr);
+	gap: var(--space-2);
+	align-items: start;
+}
+
+.unlock-card li img {
+	width: 1.75rem;
+	height: 1.75rem;
+	object-fit: contain;
+}
+
+.unlock-copy {
+	display: grid;
+	gap: 0.1rem;
+	font-size: var(--font-size-sm);
+}
+
+.unlock-description {
+	font-family: var(--font-family-body);
+	font-size: 0.8rem;
+	line-height: 1.35;
+	color: #3d342d;
+}
+
+@media (max-width: 720px) {
+	:host {
+		padding: 0.75rem;
+	}
+
+	.timeline {
+		padding-left: 1.1rem;
+	}
+
+	.dot {
+		left: calc(-1.1rem - 0.5rem - 1.5px);
+	}
+
+	.game-toggle {
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-3);
+	}
+
+	.summary {
+		flex-basis: calc(100% - 4rem);
+		white-space: normal;
+	}
+
+	.detail {
+		padding: var(--space-3);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.chevron {
+		transition: none;
+	}
+}

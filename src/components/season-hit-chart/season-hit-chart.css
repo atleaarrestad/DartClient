@@ -1,88 +1,75 @@
 :host {
 	display: block;
+	height: 100%;
 }
 
 * {
 	box-sizing: border-box;
 }
 
-.season-hits-section {
-	margin: 0 0 1.25rem;
-}
-
-.season-hits-card {
-	padding: 0.85rem;
-	background: var(--color-surface-card);
-	border: 2px solid var(--color-border-strong);
-	border-right-width: 4px;
-	border-bottom-width: 4px;
-	border-radius: var(--radius-xl);
-	box-shadow: var(--shadow-brutal-deep);
-}
-
-.season-hits-header {
+.hits {
 	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
+	flex-direction: column;
+	height: 100%;
+}
+
+.band-head {
+	display: flex;
 	flex-wrap: wrap;
-	gap: 1rem;
-	margin-bottom: 0.75rem;
-}
-
-.season-hits-title-wrap {
-	display: flex;
 	align-items: center;
-	gap: 0.75rem;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
+	min-height: 52px;
+	padding: var(--space-2) var(--space-5);
+	background: var(--color-surface-table-header);
+	border-bottom: var(--border-width-strong) solid var(--color-border-strong);
 }
 
-.season-hits-icon {
-	width: 44px;
-	height: 44px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	border: 2px solid var(--color-border-strong);
-	border-right-width: 3px;
-	border-bottom-width: 3px;
-	border-radius: var(--radius-control);
-	background: white;
-	font-size: 1.15rem;
-	flex: 0 0 auto;
-}
-
-.section-title {
-	font-size: 1.3rem;
-	font-weight: 900;
+h2 {
 	margin: 0;
+	font-size: 1.2rem;
+	font-weight: 900;
+	line-height: 1.1;
 }
 
-.season-hits-subtitle {
-	margin: 0.2rem 0 0 0;
-	font-size: 0.88rem;
-	opacity: 0.72;
+.chart {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-height: 360px;
+	padding: var(--space-4) var(--space-5);
 }
 
-.season-hits-chart-frame {
-	height: 360px;
-	border: 2px dashed rgba(0, 0, 0, 0.22);
-	border-radius: var(--radius-lg);
-	background: rgba(255, 255, 255, 0.7);
-	padding: 0.5rem;
+.chart > * {
+	flex: 1;
+	min-height: 0;
 }
 
-@media (max-width: 820px) {
-	.season-hits-chart-frame {
-		height: 320px;
-	}
+/* The board keeps a fixed size and sits in the middle of whatever height the band gets;
+   the graph stretches to fill it. */
+.chart[data-view='board'] > aa-dartboard-heatmap {
+	flex: 0 0 auto;
+	height: 400px;
+}
+
+.empty {
+	margin: 0;
+	text-align: center;
+	opacity: 0.75;
 }
 
 @media (max-width: 640px) {
-	.season-hits-title-wrap {
-		align-items: flex-start;
+	.band-head,
+	.chart {
+		padding-inline: var(--space-3);
 	}
 
-	.season-hits-chart-frame {
-		height: 280px;
-		padding: 0.35rem;
+	.chart {
+		min-height: 300px;
+	}
+
+	.chart[data-view='board'] > aa-dartboard-heatmap {
+		height: 300px;
 	}
 }

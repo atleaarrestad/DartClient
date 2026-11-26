@@ -6,17 +6,45 @@ import {
 	minimumQualifiedThrows,
 	type SeasonRow,
 } from '../../helpers/seasonStatistics.js';
-import type {
-	SeasonSpotlightAction,
-	SeasonSpotlightCard,
-	SeasonSpotlightQualification,
-} from './season-spotlights.js';
+
+export type SeasonSpotlightAction =
+	| 'bull-specialist'
+	| 'biggest-group-player'
+	| 'smallest-group-player'
+	| 'twenty-master'
+	| 'nineteen-master'
+	| 'sixteen-master'
+	| 'fourteen-master'
+	| 'finisher'
+	| 'achievement-hunter'
+	| 'power-player'
+	| 'clean-power-player'
+	| 'range-king'
+	| 'rim-king'
+	| 'cleanest-thrower'
+	| 'earliest-finisher';
+
+export type SeasonSpotlightGroup = 'accuracy' | 'scoring' | 'play';
+
+/** Section order on the season page. */
+export const seasonSpotlightGroups: readonly { group: SeasonSpotlightGroup; label: string; }[] = [
+	{ group: 'accuracy', label: 'Accuracy' },
+	{ group: 'scoring', label: 'Scoring' },
+	{ group: 'play', label: 'Play' },
+];
+
+export interface SeasonSpotlightQualification {
+	iconClass:   string;
+	label:       string;
+	explanation: string;
+}
 
 type SpotlightQualificationKind = 'throws' | 'games';
 
-/** Everything one spotlight needs: the card, its eligibility and ranking, and the top 10 dialog. */
+/** Everything one spotlight needs: its row on the season page, eligibility and ranking, and the top 10 dialog. */
 export interface SeasonSpotlightDefinition {
 	action:         SeasonSpotlightAction;
+	group:          SeasonSpotlightGroup;
 	title:          string;
 	iconClass:      string;
 	/** Card text under the value. */
@@ -115,6 +143,7 @@ const masterOf = (
 	iconClass: string,
 ): SeasonSpotlightDefinition => percentSpotlight(key, 'highest', {
 	action:      ({ 20: 'twenty-master', 19: 'nineteen-master', 16: 'sixteen-master', 14: 'fourteen-master' } as const)[target],
+	group:       'accuracy',
 	title:       `Master of ${ target }`,
 	iconClass,
 	subtext:     `Percent of throws landing in ${ target } (excludes misses)`,
@@ -126,22 +155,16 @@ const masterOf = (
 export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = [
 	percentSpotlight('bullPercent', 'highest', {
 		action:      'bull-specialist',
+		group:       'accuracy',
 		title:       'Bully',
 		iconClass:   'fas fa-bullseye',
 		subtext:     'Most amount of throws landing in bull (25 or 50)',
 		description: `Top 10 players by bull hit percentage. ${ throwsEligibility }`,
 		valueLabel:  'Bull%',
 	}),
-	countSpotlight('matchCount', {
-		action:      'biggest-grinder',
-		title:       'Biggest grinder',
-		iconClass:   'fas fa-hammer',
-		subtext:     'Most games played this season',
-		description: 'Top 10 players by total matches played this season.',
-		valueLabel:  'Matches',
-	}),
 	groupSizeSpotlight('highest', {
 		action:      'biggest-group-player',
+		group:       'play',
 		title:       'Biggest group player',
 		iconClass:   'fas fa-users',
 		subtext:     'Highest average player count per match',
@@ -150,6 +173,7 @@ export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = 
 	}),
 	groupSizeSpotlight('lowest', {
 		action:      'smallest-group-player',
+		group:       'play',
 		title:       'Smallest group player',
 		iconClass:   'fas fa-user',
 		subtext:     'Lowest average player count per match',
@@ -162,6 +186,7 @@ export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = 
 	masterOf(14, 'fourteenHitPercent', 'fas fa-star'),
 	countSpotlight('finishEvents', {
 		action:      'finisher',
+		group:       'scoring',
 		title:       'Closer',
 		iconClass:   'fas fa-flag-checkered',
 		subtext:     'Most finishes secured.',
@@ -170,6 +195,7 @@ export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = 
 	}),
 	countSpotlight('totalAchievements', {
 		action:      'achievement-hunter',
+		group:       'play',
 		title:       'Achievement hunter',
 		iconClass:   'fas fa-trophy',
 		subtext:     'Progress + session achievements unlocked.',
@@ -178,6 +204,7 @@ export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = 
 	}),
 	countSpotlight('highestRoundScore', {
 		action:      'power-player',
+		group:       'scoring',
 		title:       'Assisted skill',
 		iconClass:   'fas fa-bolt',
 		subtext:     'Highest single-round score with season modifiers.',
@@ -186,6 +213,7 @@ export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = 
 	}),
 	countSpotlight('highestRoundScoreNoSeasonRules', {
 		action:      'clean-power-player',
+		group:       'scoring',
 		title:       'Pure skill',
 		iconClass:   'fas fa-brain',
 		subtext:     'Highest single-round score without season modifiers.',
@@ -194,6 +222,7 @@ export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = 
 	}),
 	countSpotlight('highestRoundScoreForVictory', {
 		action:      'range-king',
+		group:       'scoring',
 		title:       'Range king',
 		iconClass:   'fas fa-fire',
 		subtext:     'Highest round score leading to victory',
@@ -202,6 +231,7 @@ export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = 
 	}),
 	percentSpotlight('rimPercent', 'highest', {
 		action:      'rim-king',
+		group:       'accuracy',
 		title:       'Rim magnet',
 		iconClass:   'fas fa-circle',
 		subtext:     'Highest percentage of throws landing in the rim',
@@ -210,6 +240,7 @@ export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = 
 	}),
 	percentSpotlight('missPercent', 'lowest', {
 		action:      'cleanest-thrower',
+		group:       'accuracy',
 		title:       'Cleanest thrower',
 		iconClass:   'fas fa-ban',
 		subtext:     'Lowest miss percentage',
@@ -218,6 +249,7 @@ export const seasonSpotlightDefinitions: readonly SeasonSpotlightDefinition[] = 
 	}),
 	{
 		action:      'earliest-finisher',
+		group:       'scoring',
 		title:       'Earliest finisher',
 		iconClass:   'fas fa-hourglass-half',
 		subtext:     'Lowest average round number for finish',
@@ -259,23 +291,56 @@ export function getSeasonSpotlightTop10(
 		}));
 }
 
-/** One card per spotlight that has a winner, in definition order. */
-export function getSeasonSpotlightCards(rows: readonly SeasonRow[]): SeasonSpotlightCard[] {
-	return seasonSpotlightDefinitions.flatMap(definition => {
-		const winner = rankSeasonSpotlight(definition, rows)[0];
-		if (!winner)
-			return [];
+export interface SeasonSpotlightPodiumEntry {
+	userId: string;
+	alias:  string;
+	value:  string;
+}
 
-		const card: SeasonSpotlightCard = {
-			action:        definition.action,
-			title:         definition.title,
-			iconClass:     definition.iconClass,
-			alias:         winner.alias,
-			value:         definition.formatValue(winner),
-			subtext:       definition.subtext,
-			qualification: definition.qualification && qualifications[definition.qualification],
-		};
+/** One spotlight's top three, for a row of the season page's medal table. */
+export interface SeasonSpotlightPodium {
+	action:         SeasonSpotlightAction;
+	title:          string;
+	iconClass:      string;
+	subtext:        string;
+	qualification?: SeasonSpotlightQualification;
+	/** Best first; up to three. */
+	entries:        SeasonSpotlightPodiumEntry[];
+}
 
-		return [ card ];
+export interface SeasonSpotlightPodiumGroup {
+	group:   SeasonSpotlightGroup;
+	label:   string;
+	podiums: SeasonSpotlightPodium[];
+}
+
+/**
+ * The top three of every spotlight that has an eligible player, grouped in `seasonSpotlightGroups` order and
+ * in definition order within a group. Groups without any podium are left out.
+ */
+export function getSeasonSpotlightPodiums(rows: readonly SeasonRow[]): SeasonSpotlightPodiumGroup[] {
+	return seasonSpotlightGroups.flatMap(({ group, label }) => {
+		const podiums = seasonSpotlightDefinitions
+			.filter(definition => definition.group === group)
+			.flatMap(definition => {
+				const entries = rankSeasonSpotlight(definition, rows)
+					.slice(0, 3)
+					.map(row => ({ userId: row.user.id, alias: row.alias, value: definition.formatValue(row) }));
+
+				return entries.length
+					? [
+						{
+							action:        definition.action,
+							title:         definition.title,
+							iconClass:     definition.iconClass,
+							subtext:       definition.subtext,
+							qualification: definition.qualification && qualifications[definition.qualification],
+							entries,
+						},
+					]
+					: [];
+			});
+
+		return podiums.length ? [ { group, label, podiums } ] : [];
 	});
 }

@@ -237,6 +237,26 @@ export const GameResultSchema = z.object({
 	goal:             z.number().int(),
 });
 
+/** A counted round of a finished game; an overshoot keeps the previous cumulative points. */
+export const MatchHistoryRoundSchema = z.object({
+	roundIndex:       z.number().int().min(0),
+	cumulativePoints: z.number().int(),
+	roundStatus:      z.nativeEnum(RoundStatus),
+});
+
+export const MatchHistoryPlayerRoundsSchema = z.object({
+	playerId: z.string().uuid(),
+	rounds:   z.array(MatchHistoryRoundSchema),
+});
+
+/** One finished game on the match history page; player results are in placement order. */
+export const MatchHistoryGameSchema = z.object({
+	gameSessionId: z.string().uuid(),
+	goal:          z.number().int(),
+	playerResults: z.array(PlayerResultSchema),
+	playerRounds:  z.array(MatchHistoryPlayerRoundsSchema),
+});
+
 export const RuleDefinitionSchema = z.object({
 	value:              z.number().int(),
 	name:               z.string(),
@@ -271,6 +291,9 @@ export type User = z.infer<typeof UserSchema>;
 
 export type Season = z.infer<typeof SeasonSchema>;
 export type GameResult = z.infer<typeof GameResultSchema>;
+export type MatchHistoryRound = z.infer<typeof MatchHistoryRoundSchema>;
+export type MatchHistoryPlayerRounds = z.infer<typeof MatchHistoryPlayerRoundsSchema>;
+export type MatchHistoryGame = z.infer<typeof MatchHistoryGameSchema>;
 export type WinConditionRule = z.infer<typeof WinConditionRuleSchema>;
 export type GameConstraintRule = z.infer<typeof GameConstraintRuleSchema>;
 export type ScoreModifierRule = z.infer<typeof ScoreModifierRuleSchema>;

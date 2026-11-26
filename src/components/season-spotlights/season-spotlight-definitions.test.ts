@@ -4,12 +4,13 @@ import { createEmptySeasonStatistics, getSeasonRows, type SeasonRow } from '../.
 import { ThrowType } from '../../models/enums.js';
 import type { SeasonStatistics, User } from '../../models/schemas.js';
 import {
-	getSeasonSpotlightCards,
 	getSeasonSpotlightDefinition,
+	getSeasonSpotlightPodiums,
 	getSeasonSpotlightTop10,
+	type SeasonSpotlightAction,
 	seasonSpotlightDefinitions,
+	seasonSpotlightGroups,
 } from './season-spotlight-definitions.js';
-import type { SeasonSpotlightAction } from './season-spotlights.js';
 
 const seasonId = 'season-1';
 
@@ -89,10 +90,6 @@ const legacy: Record<SeasonSpotlightAction, {
 			.filter(x => hasQualifiedThrowSample(x) && x.bullPercent !== undefined)
 			.sort((a, b) => (b.bullPercent! - a.bullPercent!) || (b.totalThrowCount - a.totalThrowCount) || (b.mmr - a.mmr)),
 		format: row => formatPercent(row.bullPercent),
-	},
-	'biggest-grinder': {
-		rank:   rows => [ ...rows ].sort((a, b) => b.matchCount - a.matchCount || b.mmr - a.mmr),
-		format: row => formatWholeNumber(row.matchCount),
 	},
 	'biggest-group-player': {
 		rank: rows => [ ...rows ]
@@ -197,8 +194,6 @@ const expectedTexts: [
 ][] = [
 	[ 'bull-specialist', 'Bully', 'fas fa-bullseye', 'Most amount of throws landing in bull (25 or 50)',
 		'Top 10 players by bull hit percentage. Eligible players need at least 250 total throws.', 'Bull%', throwsQualification ],
-	[ 'biggest-grinder', 'Biggest grinder', 'fas fa-hammer', 'Most games played this season',
-		'Top 10 players by total matches played this season.', 'Matches', undefined ],
 	[ 'biggest-group-player', 'Biggest group player', 'fas fa-users', 'Highest average player count per match',
 		'Top 10 players by highest average players per match. Eligible players need at least 10 games.', 'Avg players', gamesQualification ],
 	[ 'smallest-group-player', 'Smallest group player', 'fas fa-user', 'Lowest average player count per match',
@@ -256,17 +251,26 @@ describe('season spotlight definitions', () => {
 		}
 	});
 
-	it.each([ 1, 7, 42, 1337, 9001 ])('build the same cards as the original page (seed %i)', seed => {
+	it.each([ 1, 7, 42, 1337, 9001 ])('build every spotlight top three, grouped (seed %i)', seed => {
 		const rows = getSeasonRows(createUsers(40, seed), seasonId);
-		const expected = expectedTexts.flatMap(([ action, title, iconClass, subtext, , , qualification ]) => {
-			const winner = legacy[action].rank(rows)[0];
+		const expected = seasonSpotlightGroups.flatMap(({ group, label }) => {
+			const podiums = expectedTexts.flatMap(([ action, title, iconClass, subtext, , , qualification ]) => {
+				if (getSeasonSpotlightDefinition(action)?.group !== group)
+					return [];
 
-			return winner
-				? [ { action, title, iconClass, alias: winner.alias, value: legacy[action].format(winner), subtext, qualification } ]
-				: [];
+				const entries = legacy[action].rank(rows).slice(0, 3).map(row => ({
+					userId: row.user.id,
+					alias:  row.alias,
+					value:  legacy[action].format(row),
+				}));
+
+				return entries.length ? [ { action, title, iconClass, subtext, qualification, entries } ] : [];
+			});
+
+			return podiums.length ? [ { group, label, podiums } ] : [];
 		});
 
-		expect(getSeasonSpotlightCards(rows)).toEqual(expected);
+		expect(getSeasonSpotlightPodiums(rows)).toEqual(expected);
 	});
 
 	it('fixtures exercise eligibility on both sides', () => {
@@ -279,7 +283,7 @@ describe('season spotlight definitions', () => {
 		}
 	});
 
-	it('skip cards without an eligible player', () => {
+	it('skip spotlights and groups without an eligible player', () => {
 		const rows = getSeasonRows([ {
 			id:               'solo',
 			name:             'Solo',
@@ -287,15 +291,18 @@ describe('season spotlight definitions', () => {
 			seasonStatistics: [],
 		} ], seasonId);
 
-		expect(getSeasonSpotlightCards(rows).map(card => card.action)).toEqual([
-			'biggest-grinder',
-			'finisher',
-			'achievement-hunter',
-			'power-player',
-			'clean-power-player',
-			'range-king',
-		]);
-		expect(getSeasonSpotlightCards([])).toEqual([]);
+		expect(getSeasonSpotlightPodiums(rows).map(({ group, podiums }) => [ group, podiums.map(podium => podium.action) ]))
+			.toEqual([
+				[ 'scoring', [ 'finisher', 'power-player', 'clean-power-player', 'range-king' ] ],
+				[ 'play', [ 'achievement-hunter' ] ],
+			]);
+		expect(getSeasonSpotlightPodiums([])).toEqual([]);
+	});
+
+	it('put every spotlight in a group', () => {
+		const grouped = new Set(seasonSpotlightGroups.map(({ group }) => group));
+
+		expect(seasonSpotlightDefinitions.every(definition => grouped.has(definition.group))).toBe(true);
 	});
 
 	it('look up definitions by action', () => {

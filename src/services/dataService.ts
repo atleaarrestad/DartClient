@@ -35,6 +35,8 @@ import {
 	GameTrackerDelta,
 	GameTrackerDeltaSchema,
 	GameTrackerSchema,
+	type MatchHistoryGame,
+	MatchHistoryGameSchema,
 	type RuleDefinitionsResponse,
 	RuleDefinitionsResponseSchema,
 	Season,
@@ -129,6 +131,15 @@ export class DataService {
 			schema:      z.array(GameTrackerSchema),
 			invalid:     'Invalid game tracker data received from the API',
 			whenMissing: () => [],
+		});
+	}
+
+	/** The newest finished games first, with the achievements unlocked in each. */
+	getMatchHistory(count: number): Promise<MatchHistoryGame[]> {
+		return this.send('GET', path`games/history?count=${ count }`, {
+			error:   'Failed to fetch match history',
+			schema:  z.array(MatchHistoryGameSchema),
+			invalid: 'Invalid match history received from the API',
 		});
 	}
 

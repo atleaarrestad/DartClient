@@ -15,5 +15,6 @@ router.setRoutes([
 	{ path: '/seasons', component: 'seasons-page' },
 	{ path: '/seasons/:seasonId/achievements', component: 'achievement-builder-page' },
 	{ path: '/sessions', component: 'sessions-page' },
+	{ path: '/history', component: 'match-history-page' },
 	{ path: '/spectate/:id', component: 'spectate-game-page' },
 ]);

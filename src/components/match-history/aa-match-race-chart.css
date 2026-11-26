@@ -1,0 +1,108 @@
+:host {
+	display: block;
+	min-width: 0;
+}
+
+figure {
+	margin: 0;
+}
+
+svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	font-family: var(--font-family-ui);
+}
+
+.goal {
+	stroke: var(--color-border-strong);
+	stroke-width: 1.5;
+	stroke-dasharray: 4 4;
+}
+
+.grid {
+	stroke: #e7d9c9;
+	stroke-width: 1;
+}
+
+.base {
+	stroke: var(--color-border-strong);
+	stroke-width: 2;
+}
+
+.axis {
+	font-size: 12px;
+	text-anchor: end;
+	fill: #5c5148;
+}
+
+.axis.strong {
+	fill: var(--color-text-primary);
+	font-weight: 700;
+}
+
+.tick {
+	font-size: 11px;
+	text-anchor: middle;
+	fill: #5c5148;
+}
+
+.line {
+	fill: none;
+	stroke-width: 3;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+.overshoot {
+	fill: var(--color-status-danger);
+	stroke: var(--color-border-strong);
+	stroke-width: 2;
+}
+
+figcaption {
+	margin-top: var(--space-2);
+	font-family: var(--font-family-ui);
+}
+
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-4);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--font-size-sm);
+	font-weight: 700;
+}
+
+.legend li {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.legend-line {
+	width: 1.75rem;
+	height: 0.5rem;
+	overflow: visible;
+}
+
+.legend-line line {
+	stroke-width: 3;
+	stroke-linecap: round;
+}
+
+.overshoot-item {
+	font-weight: 400;
+	color: #5c5148;
+}
+
+.overshoot-key {
+	width: 0.6rem;
+	height: 0.6rem;
+	border: 2px solid var(--color-border-strong);
+	border-radius: var(--radius-pill);
+	background: var(--color-status-danger);
+}

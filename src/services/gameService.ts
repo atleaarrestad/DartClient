@@ -2,7 +2,7 @@ import { container, injectable } from 'tsyringe';
 
 import type { LastDartHints } from '../models/achievementBuilderApi.js';
 import { DartThrow } from '../models/dartThrowSchema.js';
-import { GameResult, GameTracker, GameTrackerDelta } from '../models/schemas.js';
+import { GameResult, GameTracker, GameTrackerDelta, MatchHistoryGame } from '../models/schemas.js';
 import { CacheService } from './cacheService.js';
 import { DataService } from './dataService.js';
 
@@ -58,6 +58,11 @@ export class GameService {
 
 	async getActiveGames(): Promise<GameTracker[]> {
 		return this.dataService.getActiveGameSessions();
+	}
+
+	/** The newest finished games first (the last 10 by default). */
+	getMatchHistory(count = 10): Promise<MatchHistoryGame[]> {
+		return this.dataService.getMatchHistory(count);
 	}
 
 	getCachedGameId(): string | undefined {

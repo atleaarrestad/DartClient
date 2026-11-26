@@ -223,6 +223,16 @@ export class AaNavigationbar extends LitElement {
 				</li>
 				<li>
 					<a
+						href=${ `${ base }history` }
+						data-shortcut="m"
+						title="Match history (G then M)"
+					>
+						Match history
+						${ this.renderShortcut('M') }
+					</a>
+				</li>
+				<li>
+					<a
 						href=${ `${ base }changelog` }
 						data-shortcut="l"
 						title="Change log (G then L)"
