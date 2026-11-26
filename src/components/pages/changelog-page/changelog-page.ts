@@ -14,6 +14,15 @@ interface ChangelogEntry {
 
 const changelogEntries: ChangelogEntry[] = [
 	{
+		date:  '2026-11-26',
+		title: 'Season page and match history',
+		tag:   'feature',
+		changes: [
+			'Re-imagined season page',
+			'Match history: see your last 10 matches',
+		],
+	},
+	{
 		date:  '2026-11-08',
 		title: 'Achievement builder and throw suggestions',
 		tag:   'feature',
